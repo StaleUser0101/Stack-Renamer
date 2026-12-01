@@ -1,0 +1,14 @@
+# Arch package archives and makepkg work directories
+/*.pkg.tar.*
+/*.src.tar.*
+/pkg/
+/src/
+
+# Local build outputs
+/build/
+/dist/
+
+# Python caches
+__pycache__/
+*.py[cod]
+.pytest_cache/

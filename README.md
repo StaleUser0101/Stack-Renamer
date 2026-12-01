@@ -1,0 +1,45 @@
+# Stack Renamer
+
+Stack Renamer is a Linux desktop app for renaming files in batches. Combine
+rules and inspect the proposed names before applying them.
+
+## Requirements
+
+- Linux with glibc. The destination filesystem must support
+  `renameat2` with `RENAME_NOREPLACE` for safe renaming.
+- Python 3.10 or newer and PySide6 for the Qt 6 desktop interface. PySide6 is a
+  separate runtime dependency supplied by your distribution or Python
+  environment under its own license.
+- The Arch package also depends on `hicolor-icon-theme` for its launcher icons.
+
+## Build and install on Arch Linux
+
+With Arch's `base-devel` tools installed, run these commands from the project
+directory. `makepkg -s` installs missing runtime dependencies and runs the tests
+before building the archive.
+
+```bash
+makepkg -s
+sudo pacman -U ./stack-renamer-0.1.0-1-any.pkg.tar.zst
+```
+
+Open **Stack Renamer** from the app menu or run `stack-renamer`. To remove the
+package, run `sudo pacman -R stack-renamer`.
+
+## Preview and rename
+
+1. Select **Add Files** or **Add Folder**. Add Folder loads files in the chosen
+   folder without recursing into subfolders. Clear a row's **Use** checkbox
+   to skip it.
+2. Set a rule, such as a prefix in **Add**, and wait for the **Preview** and
+   **Status** columns to update. Review the proposed names and fix any invalid
+   names, duplicate destinations, or conflicts with existing files.
+3. Select **Rename Files** and confirm. Stack Renamer checks the destinations
+   again before confirmation and uses atomic no-overwrite moves when applying
+   the batch.
+
+## License and artwork
+
+The project code is licensed under the [MIT License](LICENSE). The launcher
+icon was generated with ChatGPT. No claim of exclusive copyright is made in
+the icon artwork.

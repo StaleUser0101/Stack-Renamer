@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Stack Renamer
+Comment=Rename multiple files at once
+Exec=stack-renamer
+TryExec=stack-renamer
+Icon=stack-renamer
+Terminal=false
+Categories=Utility;FileTools;
