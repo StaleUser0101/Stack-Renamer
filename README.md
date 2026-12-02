@@ -1,7 +1,15 @@
 # Stack Renamer
 
+![Stack Renamer banner with a stacked-file icon and the tagline “Bulk file renaming for Linux”](docs/images/stack-renamer-banner.png)
+
 Stack Renamer is a Linux desktop app for renaming files in batches. Combine
 rules and inspect the proposed names before applying them.
+
+## Screenshots
+
+![Fullscreen Stack Renamer with all rename modules across the top and a live preview below showing draft- replaced with review- in 12 filenames](docs/images/stack-renamer-wide.png)
+
+![Stack Renamer tiled on the left half of the display, with a teal horizontal scrollbar under the rename modules and the white 12-file preview below](docs/images/stack-renamer-narrow.png)
 
 ## Requirements
 
