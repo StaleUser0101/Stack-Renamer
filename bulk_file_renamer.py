@@ -11,7 +11,12 @@ from dataclasses import dataclass, fields
 from pathlib import Path
 from threading import Event
 
-from PySide6.QtCore import QEvent, Qt, QTimer
+try:
+    import tomllib
+except ModuleNotFoundError:
+    import tomli as tomllib
+
+from PySide6.QtCore import QEvent, QFileSystemWatcher, Qt, QTimer
 from PySide6.QtGui import QColor, QIcon, QPalette
 from PySide6.QtWidgets import (
     QApplication, QCheckBox, QComboBox, QFileDialog, QFormLayout, QGridLayout,
@@ -22,9 +27,51 @@ from PySide6.QtWidgets import (
 
 
 INVALID_FILENAME_CHARS = {"/", "\0"}
-VERSION = "0.1.0"
+VERSION = "0.2.0"
 AT_FDCWD = -100
 RENAME_NOREPLACE = 1
+
+
+def omarchy_palette_paths():
+    home = Path.home()
+    paths = []
+    for variable, default in (("XDG_STATE_HOME", ".local/state"), ("XDG_CONFIG_HOME", ".config")):
+        base = Path(os.environ.get(variable, ""))
+        if not base.is_absolute():
+            base = home / default
+        paths.append(base / "omarchy/current/theme/colors.toml")
+    return paths
+
+
+def read_omarchy_palette(path):
+    try:
+        with path.open("rb") as stream:
+            values = tomllib.load(stream)
+    except (OSError, ValueError):
+        return None
+
+    colors = {
+        key: value.lower() for key, value in values.items()
+        if isinstance(value, str) and re.fullmatch(r"#[0-9a-fA-F]{6}", value)
+    }
+    if "background" in colors and "foreground" in colors:
+        return colors
+    return None
+
+
+def color_luminance(color):
+    rgb = (int(color[offset:offset + 2], 16) / 255 for offset in (1, 3, 5))
+    linear = [value / 12.92 if value <= 0.04045 else ((value + 0.055) / 1.055) ** 2.4
+              for value in rgb]
+    return sum(weight * channel for weight, channel in zip((0.2126, 0.7152, 0.0722), linear))
+
+
+def readable_color(preferred, background, *alternatives):
+    base = color_luminance(background)
+    for color in (preferred, *alternatives, "#000000", "#ffffff"):
+        luminance = color_luminance(color)
+        if (max(base, luminance) + 0.05) / (min(base, luminance) + 0.05) >= 4.5:
+            return color
 
 
 def rename_noreplace(source: Path, destination: Path):
@@ -547,10 +594,17 @@ class BulkRenamer(QMainWindow):
 
         # Preview table
         self.table = QTableWidget(0, 5)
-        # Keep native table checkboxes on a light palette in both desktop modes.
-        self.table.setPalette(QPalette(QColor("#eeeeee"), QColor("#ffffff")))
+        self.theme_paths = omarchy_palette_paths()
+        self.theme_colors = None
+        self.theme_watcher = QFileSystemWatcher(self)
+        self.theme_timer = QTimer(self)
+        self.theme_timer.setSingleShot(True)
+        self.theme_timer.setInterval(100)
+        self.theme_timer.timeout.connect(self._reload_theme)
+        self.theme_watcher.directoryChanged.connect(self._schedule_theme_reload)
+        self.theme_watcher.fileChanged.connect(self._schedule_theme_reload)
         QApplication.instance().paletteChanged.connect(self._apply_palette_style)
-        self._apply_palette_style(QApplication.palette())
+        self._reload_theme()
         self.table.setHorizontalHeaderLabels(
             ["Use", "Original name", "Preview", "Folder", "Status"]
         )
@@ -610,28 +664,109 @@ class BulkRenamer(QMainWindow):
         self._connect_rule_widgets()
         self.update_preview()
 
+    def _schedule_theme_reload(self, _path):
+        self.theme_timer.start()
+
+    def _reload_theme(self):
+        # The active directory and its files can be replaced while keeping their paths.
+        watched = self.theme_watcher.directories() + self.theme_watcher.files()
+        if watched:
+            self.theme_watcher.removePaths(watched)
+        paths = set()
+        for path in self.theme_paths:
+            base = path.parents[3]
+            while not base.exists() and base != base.parent:
+                base = base.parent
+            for candidate in (path, *path.parents):
+                if candidate.exists():
+                    paths.add(str(candidate))
+                if candidate == base:
+                    break
+        if paths:
+            self.theme_watcher.addPaths(sorted(paths))
+
+        self.theme_colors = None
+        for path in self.theme_paths:
+            self.theme_colors = read_omarchy_palette(path)
+            if self.theme_colors is not None:
+                break
+        self._apply_palette_style(QApplication.palette())
+
     def _apply_palette_style(self, palette):
         dark = palette.color(QPalette.ColorRole.Window).lightness() < 128
         border = "#8796a3" if dark else "#627384"
         accent = "#63d7cc" if dark else "#116863"
         surface = "QWidget#appSurface { background-color: #3E444B; }" if dark else ""
         fill = "#3E444B" if dark else "palette(base)"
+        disabled_fill = fill if dark else "palette(window)"
         placeholder = "QLineEdit { placeholder-text-color: #BEC8D1; }" if dark else ""
+        scrollbar_track, scrollbar_handle, scrollbar_hover = "#272C32", "#63D7CC", "#83E7DD"
+        table_base, table_text = "#FFFFFF", "#111111"
+        selection_base, selection_text = "#D2EFEB", table_text
+        grid, header_border, header_base, table_focus = "#D5DADD", "#979FA8", "#EEEEEE", "#116863"
+        input_text, disabled_text = "palette(text)", "palette(mid)"
+        # Keep native table checkboxes on the original light palette by default.
+        table_palette = QPalette(QColor("#eeeeee"), QColor("#ffffff"))
+        window_palette = QPalette()
+
+        if self.theme_colors is not None:
+            colors = self.theme_colors
+            background = colors["background"]
+            foreground = readable_color(colors["foreground"], background)
+            control_base = colors.get("lighter_background", background)
+            control_text = readable_color(foreground, control_base)
+            accent = readable_color(colors.get("accent", foreground), background, foreground)
+            border = readable_color(colors.get("accent", control_text), control_base, control_text)
+            selection_base = colors.get("selection_background", colors.get("selection", accent))
+            selection_text = readable_color(colors.get("selection_foreground", foreground),
+                                            selection_base, foreground)
+            header_base = colors.get("dark_background", control_base)
+            header_text = readable_color(foreground, header_base)
+            header_border = readable_color(border, header_base, header_text)
+            grid = border
+            surface = f"QWidget#appSurface {{ background-color: {background}; }}"
+            placeholder = f"QLineEdit {{ placeholder-text-color: {control_text}; }}"
+            fill = disabled_fill = control_base
+            input_text = disabled_text = control_text
+            scrollbar_track, scrollbar_handle, scrollbar_hover = background, accent, foreground
+            table_base, table_text, table_focus = background, foreground, accent
+
+            roles = {
+                "Window": background, "WindowText": foreground,
+                "Base": control_base, "AlternateBase": control_base, "Text": control_text,
+                "Button": control_base, "ButtonText": control_text,
+                "Highlight": selection_base, "HighlightedText": selection_text,
+                "PlaceholderText": control_text, "ToolTipBase": control_base,
+                "ToolTipText": control_text, "BrightText": foreground,
+                "Light": border, "Midlight": border, "Mid": border, "Dark": border,
+                "Shadow": border,
+            }
+            for role, color in roles.items():
+                window_palette.setColor(getattr(QPalette.ColorRole, role), QColor(color))
+            table_palette = QPalette(window_palette)
+            table_palette.setColor(QPalette.ColorRole.Base, QColor(table_base))
+            table_palette.setColor(QPalette.ColorRole.AlternateBase, QColor(table_base))
+            table_palette.setColor(QPalette.ColorRole.Text, QColor(table_text))
+        else:
+            header_text = table_text
+
+        self.setPalette(window_palette)
+        self.table.setPalette(table_palette)
         self.setStyleSheet(surface + placeholder + f"""
             QLabel#appVersion {{ color: {accent}; }}
             QScrollBar#moduleHorizontalScroll:horizontal {{
                 height: 16px;
                 margin: 0;
-                background: #272C32;
+                background: {scrollbar_track};
             }}
             QScrollBar#moduleHorizontalScroll::handle:horizontal {{
                 min-width: 32px;
-                background: #63D7CC;
-                border: 2px solid #272C32;
+                background: {scrollbar_handle};
+                border: 2px solid {scrollbar_track};
                 border-radius: 6px;
             }}
             QScrollBar#moduleHorizontalScroll::handle:horizontal:hover {{
-                background: #83E7DD;
+                background: {scrollbar_hover};
             }}
             QScrollBar#moduleHorizontalScroll::add-line:horizontal,
             QScrollBar#moduleHorizontalScroll::sub-line:horizontal {{
@@ -642,15 +777,15 @@ class BulkRenamer(QMainWindow):
                 background: transparent;
             }}
             QTableWidget {{
-                background-color: #FFFFFF;
-                alternate-background-color: #FFFFFF;
-                color: #111111;
-                selection-background-color: #D2EFEB;
-                selection-color: #111111;
-                gridline-color: #D5DADD;
+                background-color: {table_base};
+                alternate-background-color: {table_base};
+                color: {table_text};
+                selection-background-color: {selection_base};
+                selection-color: {selection_text};
+                gridline-color: {grid};
             }}
             QLineEdit, QComboBox, QSpinBox {{
-                color: palette(text);
+                color: {input_text};
                 background-color: {fill};
                 border: 1px solid {border};
                 border-radius: 3px;
@@ -658,20 +793,20 @@ class BulkRenamer(QMainWindow):
             }}
             QSpinBox QLineEdit {{ border: none; padding: 0; }}
             QLineEdit:disabled, QComboBox:disabled, QSpinBox:disabled {{
-                color: palette(mid);
-                background-color: {fill if dark else "palette(window)"};
+                color: {disabled_text};
+                background-color: {disabled_fill};
             }}
             QLineEdit:focus, QComboBox:focus, QSpinBox:focus,
             QPushButton:focus {{
                 border: 2px solid {accent};
             }}
-            QTableWidget:focus {{ border: 2px solid #116863; }}
+            QTableWidget:focus {{ border: 2px solid {table_focus}; }}
             QHeaderView::section {{
-                color: #111111;
-                background-color: #EEEEEE;
+                color: {header_text};
+                background-color: {header_base};
                 border: none;
-                border-bottom: 1px solid #979FA8;
-                border-right: 1px solid #979FA8;
+                border-bottom: 1px solid {header_border};
+                border-right: 1px solid {header_border};
                 padding: 3px 5px;
                 font-weight: bold;
             }}

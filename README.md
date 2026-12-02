@@ -17,7 +17,8 @@ rules and inspect the proposed names before applying them.
   `renameat2` with `RENAME_NOREPLACE` for safe renaming.
 - Python 3.10 or newer and PySide6 for the Qt 6 desktop interface. PySide6 is a
   separate runtime dependency supplied by your distribution or Python
-  environment under its own license.
+  environment under its own license. Python 3.10 also requires `tomli` to read
+  Omarchy palettes.
 - The Arch package also depends on `hicolor-icon-theme` for its launcher icons.
 
 ## Build and install on Arch Linux
@@ -28,7 +29,7 @@ before building the archive.
 
 ```bash
 makepkg -s
-sudo pacman -U ./stack-renamer-0.1.0-1-any.pkg.tar.zst
+sudo pacman -U ./stack-renamer-0.2.0-1-any.pkg.tar.zst
 ```
 
 Open **Stack Renamer** from the app menu or run `stack-renamer`. To remove the

@@ -1,5 +1,5 @@
 pkgname=stack-renamer
-pkgver=0.1.0
+pkgver=0.2.0
 pkgrel=1
 pkgdesc='Desktop bulk file renamer with a live preview'
 arch=('any')

@@ -1,5 +1,12 @@
 # Changelog
 
+## v0.2.0
+
+- Follow the active Omarchy palette automatically and refresh open windows when
+  the theme changes.
+- Use the original Qt light and dark styling and light preview table when an
+  Omarchy palette is unavailable.
+
 ## v0.1.0
 
 - Add batch renaming with regular expressions, fixed names, replacement,
