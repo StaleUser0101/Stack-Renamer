@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.2.1
+
+- Add an extract-and-run Linux archive and a Python source distribution that
+  installs a `stack-renamer` command.
+
 ## v0.2.0
 
 - Follow the active Omarchy palette automatically and refresh open windows when

@@ -21,6 +21,31 @@ rules and inspect the proposed names before applying them.
   Omarchy palettes.
 - The Arch package also depends on `hicolor-icon-theme` for its launcher icons.
 
+## Run the Linux archive
+
+With Python 3.10 or newer and PySide6 installed for the `python3` on your PATH
+(plus `tomli` on Python 3.10), extract the archive and run the included launcher.
+
+```bash
+tar -xzf stack-renamer-0.2.1-linux.tar.gz
+cd stack-renamer-0.2.1-linux
+./stack-renamer
+```
+
+If you have already extracted the archive, run `./stack-renamer` from the
+extracted directory.
+
+## Install the Python source distribution
+
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install ./stack_renamer-0.2.1.tar.gz
+stack-renamer
+```
+
+pip installs PySide6 and, on Python 3.10, tomli into the virtual environment.
+
 ## Build and install on Arch Linux
 
 With Arch's `base-devel` tools installed, run these commands from the project
@@ -29,7 +54,7 @@ before building the archive.
 
 ```bash
 makepkg -s
-sudo pacman -U ./stack-renamer-0.2.0-1-any.pkg.tar.zst
+sudo pacman -U ./stack-renamer-0.2.1-1-any.pkg.tar.zst
 ```
 
 Open **Stack Renamer** from the app menu or run `stack-renamer`. To remove the

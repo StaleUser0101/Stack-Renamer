@@ -27,7 +27,7 @@ from PySide6.QtWidgets import (
 
 
 INVALID_FILENAME_CHARS = {"/", "\0"}
-VERSION = "0.2.0"
+VERSION = "0.2.1"
 AT_FDCWD = -100
 RENAME_NOREPLACE = 1
 
