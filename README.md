@@ -48,17 +48,30 @@ pip installs PySide6 and, on Python 3.10, tomli into the virtual environment.
 
 ## Build and install on Arch Linux
 
-With Arch's `base-devel` tools installed, run these commands from the project
-directory. `makepkg -s` installs missing runtime dependencies and runs the tests
-before building the archive.
+With Arch's `devtools` installed, prepare the local source archive and build
+in a clean chroot from the project directory. The PKGBUILD checks the archive
+checksum and runs the tests.
 
 ```bash
-makepkg -s
-sudo pacman -U ./stack-renamer-0.2.1-1-any.pkg.tar.zst
+mkdir -p dist
+cp PKGBUILD stack-renamer.install dist/
+tar --sort=name --mtime=@0 --owner=0 --group=0 --mode=644 \
+  -cf dist/stack-renamer.tar LICENSE bulk_file_renamer.py stack-renamer.desktop \
+  icons/stack-renamer.svg.tpl icons/hicolor/256x256/apps/stack-renamer.png tests/*.py
+(cd dist && extra-x86_64-build -- -l stack-renamer -T)
+sudo pacman -U ./dist/stack-renamer-0.2.1-2-any.pkg.tar.zst
 ```
 
 Open **Stack Renamer** from the app menu or run `stack-renamer`. To remove the
 package, run `sudo pacman -R stack-renamer`.
+
+### Launcher icon
+
+On Omarchy 4.6, the Arch package follows the active palette with the Arcade
+and Papercraft icon sets. Change themes or icon sets normally. Omarchy
+refreshes the launcher automatically and keeps user overrides. Original,
+sets without a Stack Renamer icon, and other desktops use the full-color
+icon by default. The app window always uses the original PNG.
 
 ## Preview and rename
 

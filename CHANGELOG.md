@@ -1,5 +1,10 @@
 # Changelog
 
+## Arch package 0.2.1-2
+
+- Theme the Stack Renamer launcher icon with Omarchy 4.6 Arcade and
+  Papercraft while preserving the full-color window icon and fallback.
+
 ## v0.2.1
 
 - Add an extract-and-run Linux archive and a Python source distribution that
